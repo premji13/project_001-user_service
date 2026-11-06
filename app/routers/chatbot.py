@@ -1,5 +1,5 @@
 """Chatbot API endpoints for document upload and Q&A."""
-from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, Path
+from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, Path, Body
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.security import get_current_user
@@ -42,29 +42,32 @@ async def upload_document(
     db: Session = Depends(get_db)
 ):
     """Upload and process a document (txt, pdf, docx, doc)."""
-    
-    if file.size > MAX_FILE_SIZE:
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="No file selected")
+
+    content = await file.read()
+    if len(content) > MAX_FILE_SIZE:
         raise HTTPException(status_code=413, detail="File too large (max 50MB)")
-    
+
     _, ext = os.path.splitext(file.filename)
     if ext.lower() not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
             detail=f"Unsupported file type. Allowed: {', '.join(ALLOWED_EXTENSIONS)}"
         )
-    
+
+    tmp_path = None
     try:
         vector_db = get_vector_db()
-        
+
         # Save file temporarily
         with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as tmp:
-            content = await file.read()
             tmp.write(content)
             tmp_path = tmp.name
-        
+
         # Process file
         chunks = document_processor.process_file(tmp_path)
-        
+
         # Store document in DB
         doc = Document(
             user_id=current_user.id,
@@ -75,22 +78,22 @@ async def upload_document(
         db.add(doc)
         db.commit()
         db.refresh(doc)
-        
+
         # Store embeddings in Pinecone
         vector_db.store_chunks(chunks, str(doc.id), current_user.id)
-        
-        # Cleanup
-        os.unlink(tmp_path)
-        
+
         return DocumentUploadResponse(
             message=f"Document '{file.filename}' uploaded and processed ({len(chunks)} chunks)",
             document=DocumentResponse.model_validate(doc)
         )
-    
+
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error processing document: {str(e)}")
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            os.unlink(tmp_path)
 
 
 @router.get("/documents", response_model=list[DocumentResponse])
@@ -106,21 +109,23 @@ async def list_documents(
 @router.post("/ask/{document_id}", response_model=AnswerResponse)
 async def ask_question(
     document_id: int = Path(..., gt=0),
-    request: QuestionRequest = None,
+    request: QuestionRequest = Body(...),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Ask a question about a specific document."""
-    
+    if request is None or not request.question.strip():
+        raise HTTPException(status_code=400, detail="Question is required")
+
     # Verify document ownership
     doc = db.query(Document).filter(
         Document.id == document_id,
         Document.user_id == current_user.id
     ).first()
-    
+
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
-    
+
     try:
         qa_engine = get_qa_engine()
         response = qa_engine.answer_question(request.question, str(document_id))
