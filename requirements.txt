@@ -2,27 +2,30 @@ alembic==1.13.1
 bcrypt==4.1.2
 email-validator>=2.1.1,<3.0.0
 fastapi==0.136.0
-groq>=0.30.0
 # Keep the LangChain integrations on compatible major versions and avoid deep backtracking.
-langchain>=1.5.0,<2.0.0
-langchain-community>=0.4.2,<1.0.0
-langchain-groq>=1.2.1,<2.0.0
-langchain-huggingface>=1.3.0,<2.0.0
-langchain-text-splitters>=1.2.0,<2.0.0
 passlib==1.7.4
-pinecone>=6.0.0,<8.0.0
 psycopg2-binary>=2.9.11
 pydantic>=2.11.1,<3.0.0
-pypdf>=4.0.0
-python-docx>=0.8.11
 python-dotenv==1.0.0
 python-jose==3.3.0
 python-multipart==0.0.6
-python-pptx>=0.6.21
 sqlalchemy>=2.0.44,<2.1.0
 uvicorn==0.44.0
-openai>=1.0.0,<3.0.0
 
 
 # pytest==9.1.1
 # pytest-mock==3.15.1
+
+
+# Moved to AI services microservice
+# groq>=0.30.0
+# langchain>=1.5.0,<2.0.0
+# langchain-community>=0.4.2,<1.0.0
+# langchain-groq>=1.2.1,<2.0.0
+# langchain-huggingface>=1.3.0,<2.0.0
+# langchain-text-splitters>=1.2.0,<2.0.0
+# pinecone>=6.0.0,<8.0.0
+# pypdf>=4.0.0
+# python-docx>=0.8.11
+# openai>=1.0.0,<3.0.0
+# python-pptx>=0.6.21
